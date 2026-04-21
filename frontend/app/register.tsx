@@ -61,7 +61,7 @@ export default function Register() {
               onPress={() => setRole("customer")}
             >
               <MaterialCommunityIcons name="car" size={20} color={role === "customer" ? "#fff" : colors.primary} />
-              <Text style={[styles.roleText, role === "customer" && { color: "#fff" }]}>عميل</Text>
+              <Text style={[styles.roleText, role === "customer" && { color: "#fff" }]}>زبون</Text>
             </TouchableOpacity>
             <TouchableOpacity
               testID="role-pick-mechanic"

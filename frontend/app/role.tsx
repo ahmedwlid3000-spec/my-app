@@ -20,7 +20,7 @@ export default function RoleSelection() {
 
       <View style={styles.header}>
         <Text style={styles.title}>من أنت؟</Text>
-        <Text style={styles.subtitle}>اختر نوع الحساب للمتابعة</Text>
+        <Text style={styles.subtitle}>اختر نوع الدخول وخل نبلش</Text>
       </View>
 
       <View style={styles.cards}>
@@ -34,7 +34,7 @@ export default function RoleSelection() {
             <MaterialCommunityIcons name="car" size={40} color={colors.action} />
           </View>
           <View style={styles.cardText}>
-            <Text style={styles.cardTitle}>أنا عميل</Text>
+            <Text style={styles.cardTitle}>أنا زبون</Text>
             <Text style={styles.cardDesc}>أدور فيتر موثوق أو كيرات أصلية</Text>
           </View>
         </TouchableOpacity>
