@@ -26,7 +26,7 @@ export default function Onboarding() {
 
   return (
     <ImageBackground
-      source={{ uri: "https://images.pexels.com/photos/7807035/pexels-photo-7807035.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=1200&w=900" }}
+      source={{ uri: "https://customer-assets.emergentagent.com/job_trusted-garage-4/artifacts/6b5ovx69_WhatsApp%20Image%202026-04-21%20at%204.02.36%20PM.jpeg" }}
       style={styles.bg}
       resizeMode="cover"
     >
