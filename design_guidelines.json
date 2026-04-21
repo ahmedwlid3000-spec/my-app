@@ -1,0 +1,146 @@
+{
+  "theme": {
+    "domain": "Automotive Marketplace",
+    "archetype": "Swiss & High-Contrast (Automotive Professional Variant)",
+    "primary_mode": "light",
+    "colors": {
+      "primary": {
+        "DEFAULT": "#0A192F",
+        "action": "#0066FF",
+        "dark": "#020C1B"
+      },
+      "secondary": {
+        "DEFAULT": "#94A3B8",
+        "silver": "#C0C0C0",
+        "light": "#F1F5F9"
+      },
+      "background": {
+        "DEFAULT": "#FFFFFF",
+        "alt": "#F8FAFC",
+        "input": "#F1F5F9"
+      },
+      "text": {
+        "primary": "#0A192F",
+        "secondary": "#475569",
+        "inverse": "#FFFFFF",
+        "placeholder": "#94A3B8"
+      },
+      "accent": {
+        "rating": "#F59E0B",
+        "success": "#10B981",
+        "error": "#EF4444"
+      }
+    },
+    "typography": {
+      "font_family": "Tajawal",
+      "headings": {
+        "h1": "text-4xl font-bold text-[#0A192F] tracking-tight text-right",
+        "h2": "text-2xl font-bold text-[#0A192F] tracking-tight text-right",
+        "h3": "text-xl font-bold text-[#0A192F] text-right",
+        "h4": "text-lg font-semibold text-[#0A192F] text-right"
+      },
+      "body": {
+        "regular": "text-base text-slate-600 font-normal text-right",
+        "small": "text-sm text-slate-500 font-normal text-right",
+        "caption": "text-xs text-slate-400 text-right uppercase tracking-widest"
+      }
+    },
+    "spacing": {
+      "screen_padding": "px-6 py-8",
+      "section_gap": "gap-8",
+      "item_gap": "gap-4",
+      "card_padding": "p-5"
+    },
+    "border_radius": {
+      "card": "rounded-2xl",
+      "button": "rounded-xl",
+      "input": "rounded-xl",
+      "image": "rounded-2xl"
+    },
+    "shadows": {
+      "card": "shadow-[0_8px_30px_rgb(0,0,0,0.04)]",
+      "floating": "shadow-[0_20px_40px_rgb(0,102,255,0.15)]"
+    }
+  },
+  "rtl_guidelines": {
+    "setup": "Use I18nManager.forceRTL(true) and I18nManager.allowRTL(true) at the app entry point.",
+    "alignment": "All text must be text-right. Layouts must use flex-row-reverse or appropriate logical margin/padding (ms-, me-).",
+    "icons": "Directional icons (chevrons, back arrows) must be horizontally flipped using transform: [{ scaleX: -1 }]."
+  },
+  "components": {
+    "Button": {
+      "primary": "bg-[#0066FF] rounded-xl py-4 px-6 flex-row items-center justify-center shadow-[0_8px_20px_rgb(0,102,255,0.2)]",
+      "primary_text": "text-white font-bold text-lg",
+      "secondary": "bg-transparent border-2 border-[#C0C0C0] rounded-xl py-4 px-6 flex-row items-center justify-center",
+      "secondary_text": "text-[#0A192F] font-bold text-lg"
+    },
+    "Card": {
+      "base": "bg-white rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 p-5",
+      "mechanic_row": "flex-row-reverse items-center justify-between bg-white rounded-2xl p-4 mb-4 shadow-[0_4px_20px_rgb(0,0,0,0.03)] border border-slate-50",
+      "product_grid_item": "flex-col bg-white rounded-2xl overflow-hidden border border-slate-100 shadow-sm"
+    },
+    "Input": {
+      "container": "flex-col mb-5",
+      "field": "bg-[#F1F5F9] border border-transparent rounded-xl px-5 py-4 text-right text-[#0A192F] font-medium focus:border-[#0066FF] focus:bg-white",
+      "label": "text-sm font-bold text-slate-700 text-right mb-2"
+    },
+    "Avatar": {
+      "mechanic": "w-16 h-16 rounded-full border-2 border-[#F1F5F9]"
+    }
+  },
+  "media": {
+    "icons_library": "@expo/vector-icons",
+    "recommended_sets": ["MaterialCommunityIcons", "Feather"],
+    "image_urls": {
+      "hero_onboarding": "https://images.pexels.com/photos/7807035/pexels-photo-7807035.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "mechanic_avatar_1": "https://images.pexels.com/photos/8985916/pexels-photo-8985916.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "mechanic_avatar_2": "https://images.pexels.com/photos/7018501/pexels-photo-7018501.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "mechanic_avatar_3": "https://images.pexels.com/photos/10490609/pexels-photo-10490609.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "car_part_engine": "https://images.pexels.com/photos/1409999/pexels-photo-1409999.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "car_part_chrome": "https://images.pexels.com/photos/2027045/pexels-photo-2027045.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
+    }
+  },
+  "screens": {
+    "Onboarding": {
+      "layout": "Full-screen image (hero_onboarding) with deep gradient overlay (black/70 to transparent). Bottom-anchored content.",
+      "elements": "H1: 'عالم الثقة', Subtitle: 'خدمات سيارتك وقطع الغيار بين يديك', Primary CTA: 'ابدأ الآن'."
+    },
+    "RoleSelection": {
+      "layout": "Vertical stack of two massive touchable cards. High contrast.",
+      "elements": "Card 1: Customer (Icon: car, Text: أنا عميل), Card 2: Mechanic (Icon: wrench, Text: أنا ميكانيكي)."
+    },
+    "CustomerHome": {
+      "layout": "Scrollable. Top header with user name, Search bar. Horizontal scroll section for Top Mechanics. Grid for Featured Gears.",
+      "elements": "Section headers must use H2 text-right. Mechanics cards use horizontal layout (avatar right, text left)."
+    },
+    "MechanicProfile": {
+      "layout": "Sticky header with image. Overlapping avatar section. Contact buttons grid.",
+      "elements": "Use solid Action Blue (#0066FF) for 'Call' and 'WhatsApp' buttons. List of 'Parts for Sale' below reviews."
+    },
+    "GearsStore": {
+      "layout": "2-column Masonry or Grid. Heavy padding.",
+      "elements": "Product cards: Image top (aspect-square), Title and Price text-right, small 'Order' button."
+    },
+    "ProductDetail": {
+      "layout": "Large image taking 50% of screen. Scrollable details sheet overlapping the image (rounded top).",
+      "elements": "Price in high contrast. Sticky bottom CTA 'طلب المنتج' (Order Product)."
+    },
+    "MechanicDashboard": {
+      "layout": "Dashboard summary metrics at top. Large 'Add Part' CTA.",
+      "elements": "List of active listings. Clear visual distinction from Customer view (maybe use Dark Navy header)."
+    }
+  },
+  "testing": {
+    "attributes": "Crucial: All interactive UI components (buttons, text inputs, touchables) must include a testID prop in React Native (equivalent to data-testid in web). Example: testID='login-submit-button'"
+  },
+  "instructions_to_main_agent": [
+    "This is a React Native Expo application, NOT a web React app. Use <View>, <Text>, <TouchableOpacity>, <Image> instead of div/span.",
+    "Use expo-font to load the Arabic font 'Tajawal'. If unavailable in standard packages, fallback to 'Cairo' or system default, but ensure custom font wrapper components exist.",
+    "NativeWind must be configured properly. If NativeWind v4 is used, prefer logical utilities (ms-, me-). Otherwise, use flex-row-reverse for lists.",
+    "Ensure I18nManager.forceRTL(true) is invoked early to force right-to-left UI.",
+    "Use testID attribute on all touchable and input components.",
+    "Avoid Shadcn for this project since it's an Expo mobile app. Build custom components following the classes specified in 'components' section.",
+    "Images for seed demo data are provided in media.image_urls. Use them to populate the mechanic directory and gears store.",
+    "Auth is email/password JWT. Since payment isn't required, order flow should just record the order in the database or show a success modal."
+  ]
+}
