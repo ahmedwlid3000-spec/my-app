@@ -14,17 +14,20 @@ export default function AdminDashboard() {
   const { user, logout } = useAuth();
   const [stats, setStats] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>([]);
+  const [subs, setSubs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [s, m] = await Promise.all([
+      const [s, m, sb] = await Promise.all([
         api.get("/admin/stats"),
         api.get("/admin/support"),
+        api.get("/admin/subscriptions"),
       ]);
       setStats(s.data);
       setMessages(m.data);
+      setSubs(sb.data);
     } catch (e: any) {
       Alert.alert("خطأ", e?.response?.data?.detail || "تعذر التحميل");
     } finally {
@@ -58,6 +61,23 @@ export default function AdminDashboard() {
           try { await api.delete(`/admin/support/${id}`); await load(); } catch {}
       }},
     ]);
+  };
+
+  const approveSub = async (mid: string) => {
+    try { await api.patch(`/admin/subscriptions/${mid}/approve`); await load();
+      Alert.alert("تم ✅", "تم تفعيل العلامة الزرقاء للفيتر");
+    } catch {}
+  };
+  const rejectSub = async (mid: string) => {
+    Alert.alert("رفض الطلب", "تأكيد رفض هذا الاشتراك؟", [
+      { text: "إلغاء", style: "cancel" },
+      { text: "رفض", style: "destructive", onPress: async () => {
+        try { await api.patch(`/admin/subscriptions/${mid}/reject`); await load(); } catch {}
+      }},
+    ]);
+  };
+  const toggleCert = async (mid: string) => {
+    try { await api.patch(`/admin/mechanics/${mid}/certified`); await load(); } catch {}
   };
 
   const doLogout = () => {
@@ -96,6 +116,69 @@ export default function AdminDashboard() {
           <StatCard icon="package-variant" label="الطلبات" value={stats?.orders || 0} />
           <StatCard icon="bell" label="رسائل جديدة" value={stats?.support_unread || 0} highlight />
         </View>
+
+        <Text style={styles.sectionTitle}>طلبات العلامة الزرقاء</Text>
+
+        {subs.length === 0 ? (
+          <View style={styles.empty}>
+            <MaterialCommunityIcons name="check-decagram-outline" size={44} color={colors.silverMuted} />
+            <Text style={styles.emptyText}>ما في طلبات اشتراك</Text>
+          </View>
+        ) : (
+          subs.map((s) => (
+            <View key={s.id} style={styles.subCard} testID={`sub-${s.id}`}>
+              <View style={styles.subHead}>
+                <View style={[
+                  styles.planBadge,
+                  s.subscription_plan === "semi" ? { backgroundColor: colors.rating } : { backgroundColor: colors.action },
+                ]}>
+                  <Text style={styles.planBadgeText}>
+                    {s.subscription_plan === "semi" ? "$10 / 6 أشهر" : "$2 / شهري"}
+                  </Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 4 }}>
+                    <Text style={styles.subShopName}>{s.shop_name}</Text>
+                    {s.blue_verified && <MaterialCommunityIcons name="check-decagram" size={16} color={colors.action} />}
+                    {s.certified && (
+                      <View style={{ flexDirection: "row-reverse" }}>
+                        <MaterialCommunityIcons name="star" size={12} color={colors.rating} />
+                        <MaterialCommunityIcons name="star" size={12} color={colors.rating} />
+                      </View>
+                    )}
+                  </View>
+                  <Text style={styles.subOwner}>{s.owner_name} · {s.phone}</Text>
+                  <Text style={styles.subStatus}>
+                    الحالة: {s.subscription_status === "approved" ? "مفعّل ✓" : s.subscription_status === "pending" ? "بانتظار التأكيد" : s.subscription_status === "rejected" ? "مرفوض" : "-"}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.actions}>
+                {!s.blue_verified && (
+                  <TouchableOpacity testID={`approve-${s.id}`} onPress={() => approveSub(s.id)} style={[styles.actionBtn, { backgroundColor: colors.success }]}>
+                    <MaterialCommunityIcons name="check" size={16} color="#fff" />
+                    <Text style={styles.actionText}>تفعيل الدفع</Text>
+                  </TouchableOpacity>
+                )}
+                {s.blue_verified ? (
+                  <TouchableOpacity testID={`reject-${s.id}`} onPress={() => rejectSub(s.id)} style={[styles.actionBtn, { backgroundColor: colors.error }]}>
+                    <MaterialCommunityIcons name="cancel" size={16} color="#fff" />
+                    <Text style={styles.actionText}>إلغاء التوثيق</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity testID={`rej-${s.id}`} onPress={() => rejectSub(s.id)} style={[styles.actionBtn, { backgroundColor: colors.error }]}>
+                    <MaterialCommunityIcons name="close" size={16} color="#fff" />
+                    <Text style={styles.actionText}>رفض</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity testID={`cert-${s.id}`} onPress={() => toggleCert(s.id)} style={[styles.actionBtn, { backgroundColor: s.certified ? "#92400E" : colors.primary }]}>
+                  <MaterialCommunityIcons name="star" size={16} color="#fff" />
+                  <Text style={styles.actionText}>{s.certified ? "إلغاء الشهادة" : "إعطاء شهادة (★★)"}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))
+        )}
 
         <Text style={styles.sectionTitle}>رسائل الدعم الفني</Text>
 
@@ -185,7 +268,17 @@ const styles = StyleSheet.create({
   msgSubject: { color: colors.primary, fontWeight: "800", fontSize: 15, textAlign: "right", marginTop: 4 },
   msgBody: { color: colors.textSecondary, textAlign: "right", marginTop: 6, lineHeight: 22 },
   msgDate: { color: colors.silverMuted, fontSize: 11, textAlign: "left", marginTop: 8 },
-  actions: { flexDirection: "row-reverse", gap: 8, marginTop: 10 },
+  actions: { flexDirection: "row-reverse", gap: 8, marginTop: 10, flexWrap: "wrap" },
   actionBtn: { flexDirection: "row-reverse", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 },
   actionText: { color: "#fff", fontWeight: "800", fontSize: 12 },
+  subCard: {
+    backgroundColor: "#fff", marginHorizontal: 16, marginBottom: 10, padding: 14,
+    borderRadius: 14, borderWidth: 1, borderColor: colors.border,
+  },
+  subHead: { flexDirection: "row-reverse", gap: 10, alignItems: "flex-start" },
+  planBadge: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
+  planBadgeText: { color: "#fff", fontWeight: "900", fontSize: 11 },
+  subShopName: { color: colors.primary, fontWeight: "900", fontSize: 15, textAlign: "right" },
+  subOwner: { color: colors.silverMuted, fontSize: 12, textAlign: "right", marginTop: 2 },
+  subStatus: { color: colors.textSecondary, fontSize: 12, textAlign: "right", marginTop: 4, fontWeight: "700" },
 });

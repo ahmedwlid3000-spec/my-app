@@ -82,7 +82,15 @@ class MechanicShopOut(BaseModel):
     reviews_count: int
     lat: Optional[float] = None
     lng: Optional[float] = None
+    certified: bool = False
+    subscription_plan: Optional[str] = None  # monthly | semi
+    subscription_status: Optional[str] = None  # pending | approved | rejected
+    blue_verified: bool = False
+    subscription_expires_at: Optional[str] = None
     created_at: str
+
+class SubscribeBody(BaseModel):
+    plan: str  # monthly | semi
 
 class GearCreate(BaseModel):
     title: str
@@ -317,6 +325,71 @@ async def my_shop(user: dict = Depends(require_mechanic)):
     if not doc:
         return None
     return await mechanic_doc_with_rating(doc)
+
+# ---------- Blue Badge Subscription ----------
+PLAN_PRICES = {"monthly": 2.0, "semi": 10.0}
+PLAN_MONTHS = {"monthly": 1, "semi": 6}
+
+@api.post("/mechanics/subscribe", response_model=MechanicShopOut)
+async def subscribe_blue(body: SubscribeBody, user: dict = Depends(require_mechanic)):
+    if body.plan not in PLAN_PRICES:
+        raise HTTPException(status_code=400, detail="خطة غير صالحة")
+    shop = await db.mechanics.find_one({"user_id": user["id"]}, {"_id": 0})
+    if not shop:
+        raise HTTPException(status_code=400, detail="يجب تسجيل الورشة أولاً")
+    await db.mechanics.update_one(
+        {"id": shop["id"]},
+        {"$set": {
+            "subscription_plan": body.plan,
+            "subscription_status": "pending",
+            "subscription_requested_at": now_iso(),
+        }}
+    )
+    doc = await db.mechanics.find_one({"id": shop["id"]}, {"_id": 0})
+    return await mechanic_doc_with_rating(doc)
+
+@api.get("/admin/subscriptions", response_model=List[MechanicShopOut])
+async def admin_list_subscriptions(user: dict = Depends(require_admin), status: Optional[str] = None):
+    q: dict = {"subscription_plan": {"$ne": None}}
+    if status:
+        q["subscription_status"] = status
+    docs = await db.mechanics.find(q, {"_id": 0}).sort("subscription_requested_at", -1).to_list(500)
+    return [await mechanic_doc_with_rating(d) for d in docs]
+
+@api.patch("/admin/subscriptions/{mech_id}/approve")
+async def admin_approve_sub(mech_id: str, user: dict = Depends(require_admin)):
+    shop = await db.mechanics.find_one({"id": mech_id}, {"_id": 0})
+    if not shop:
+        raise HTTPException(status_code=404, detail="غير موجود")
+    months = PLAN_MONTHS.get(shop.get("subscription_plan") or "monthly", 1)
+    expires = (datetime.now(timezone.utc) + timedelta(days=30 * months)).isoformat()
+    await db.mechanics.update_one(
+        {"id": mech_id},
+        {"$set": {
+            "subscription_status": "approved",
+            "blue_verified": True,
+            "subscription_approved_at": now_iso(),
+            "subscription_expires_at": expires,
+        }}
+    )
+    return {"ok": True}
+
+@api.patch("/admin/subscriptions/{mech_id}/reject")
+async def admin_reject_sub(mech_id: str, user: dict = Depends(require_admin)):
+    await db.mechanics.update_one(
+        {"id": mech_id},
+        {"$set": {"subscription_status": "rejected", "blue_verified": False}}
+    )
+    return {"ok": True}
+
+@api.patch("/admin/mechanics/{mech_id}/certified")
+async def admin_toggle_certified(mech_id: str, user: dict = Depends(require_admin)):
+    shop = await db.mechanics.find_one({"id": mech_id}, {"_id": 0})
+    if not shop:
+        raise HTTPException(status_code=404, detail="غير موجود")
+    new_val = not bool(shop.get("certified"))
+    await db.mechanics.update_one({"id": mech_id}, {"$set": {"certified": new_val}})
+    return {"ok": True, "certified": new_val}
 
 # ---------- Gears ----------
 @api.get("/gears", response_model=List[GearOut])

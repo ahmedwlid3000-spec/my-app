@@ -65,7 +65,12 @@ export default function Dashboard() {
         <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
           <View style={styles.shopCard}>
             <View style={styles.shopHead}>
-              <Text style={styles.shopName}>{shop.shop_name}</Text>
+              <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 6, flex: 1 }}>
+                <Text style={styles.shopName}>{shop.shop_name}</Text>
+                {shop.blue_verified && (
+                  <MaterialCommunityIcons name="check-decagram" size={20} color={colors.action} />
+                )}
+              </View>
               <TouchableOpacity testID="edit-shop-btn" onPress={() => router.push("/shop-setup")}>
                 <MaterialCommunityIcons name="pencil" size={20} color={colors.silver} />
               </TouchableOpacity>
@@ -86,6 +91,41 @@ export default function Dashboard() {
               </View>
             </View>
           </View>
+
+          {/* Blue Badge banner */}
+          <TouchableOpacity
+            testID="dashboard-subscribe-btn"
+            style={[
+              styles.blueBanner,
+              shop.blue_verified && { backgroundColor: "#065F46" },
+              shop.subscription_status === "pending" && { backgroundColor: "#92400E" },
+            ]}
+            onPress={() => router.push("/subscribe")}
+            activeOpacity={0.92}
+          >
+            <MaterialCommunityIcons
+              name={shop.blue_verified ? "check-decagram" : shop.subscription_status === "pending" ? "clock-outline" : "check-decagram-outline"}
+              size={28}
+              color="#fff"
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.blueTitle}>
+                {shop.blue_verified
+                  ? "حسابك موثّق بالعلامة الزرقاء ✓"
+                  : shop.subscription_status === "pending"
+                  ? "طلب الاشتراك قيد المراجعة"
+                  : "اشترك بالعلامة الزرقاء"}
+              </Text>
+              <Text style={styles.blueSub}>
+                {shop.blue_verified
+                  ? (shop.subscription_plan === "semi" ? "باقة 6 أشهر" : "باقة شهرية") + (shop.subscription_expires_at ? ` · تنتهي ${new Date(shop.subscription_expires_at).toLocaleDateString("ar-IQ")}` : "")
+                  : shop.subscription_status === "pending"
+                  ? "بننتظر تأكيد المالك"
+                  : "$2 شهرياً أو $10 لكل 6 أشهر"}
+              </Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-left" size={22} color="#fff" />
+          </TouchableOpacity>
 
           <TouchableOpacity testID="add-gear-btn" style={styles.addBtn} onPress={() => router.push("/add-gear")}>
             <MaterialCommunityIcons name="plus-circle" size={22} color="#fff" />
@@ -131,6 +171,14 @@ const styles = StyleSheet.create({
   statNum: { color: "#fff", fontSize: 20, fontWeight: "900" },
   statLabel: { color: colors.silver, marginTop: 2, fontSize: 12 },
   addBtn: { marginHorizontal: 16, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 10, backgroundColor: colors.action, paddingVertical: 14, borderRadius: 14 },
+  blueBanner: {
+    marginHorizontal: 16, marginBottom: 12,
+    flexDirection: "row-reverse", alignItems: "center", gap: 12,
+    backgroundColor: colors.primary, padding: 14, borderRadius: 16,
+    borderWidth: 2, borderColor: colors.action,
+  },
+  blueTitle: { color: "#fff", fontWeight: "900", fontSize: 15, textAlign: "right" },
+  blueSub: { color: colors.silver, fontSize: 12, textAlign: "right", marginTop: 2 },
   addBtnText: { color: "#fff", fontWeight: "900", fontSize: 15 },
   listTitle: { fontSize: 18, fontWeight: "900", color: colors.primary, textAlign: "right", paddingHorizontal: 20, marginTop: 22, marginBottom: 10 },
   empty: { textAlign: "center", color: colors.silverMuted, marginTop: 20 },

@@ -20,6 +20,8 @@ type Mechanic = {
   reviews_count: number;
   lat?: number | null;
   lng?: number | null;
+  blue_verified?: boolean;
+  certified?: boolean;
 };
 
 type SortMode = "rating" | "nearest";
@@ -223,7 +225,18 @@ export default function Mechanics() {
                 </View>
               )}
               <View style={{ flex: 1 }}>
-                <Text style={styles.name}>{item.shop_name}</Text>
+                <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 4 }}>
+                  <Text style={styles.name}>{item.shop_name}</Text>
+                  {item.blue_verified && (
+                    <MaterialCommunityIcons name="check-decagram" size={16} color={colors.action} />
+                  )}
+                  {item.certified && (
+                    <View style={{ flexDirection: "row-reverse" }}>
+                      <MaterialCommunityIcons name="star" size={12} color={colors.rating} />
+                      <MaterialCommunityIcons name="star" size={12} color={colors.rating} />
+                    </View>
+                  )}
+                </View>
                 <Text style={styles.spec}>{item.specialty}</Text>
                 <View style={styles.metaRow}>
                   <View style={styles.rating}>

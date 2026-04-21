@@ -123,7 +123,18 @@ export default function MechanicDetail() {
           </View>
 
           <View style={styles.info}>
-            <Text style={styles.name}>{mech.shop_name}</Text>
+            <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 6 }}>
+              <Text style={styles.name}>{mech.shop_name}</Text>
+              {mech.blue_verified && (
+                <MaterialCommunityIcons name="check-decagram" size={22} color={colors.action} />
+              )}
+              {mech.certified && (
+                <View style={{ flexDirection: "row-reverse", gap: 1, marginLeft: 4 }}>
+                  <MaterialCommunityIcons name="star" size={16} color={colors.rating} />
+                  <MaterialCommunityIcons name="star" size={16} color={colors.rating} />
+                </View>
+              )}
+            </View>
             <Text style={styles.spec}>{mech.specialty}</Text>
             <View style={styles.meta}>
               <View style={styles.rating}>
