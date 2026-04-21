@@ -139,5 +139,3 @@ const styles = StyleSheet.create({
   gearName: { color: colors.primary, fontWeight: "800", textAlign: "right" },
   gearPrice: { color: colors.textSecondary, textAlign: "right", marginTop: 2, fontSize: 13 },
 });
- 13 },
-});
