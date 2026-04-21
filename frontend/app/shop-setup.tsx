@@ -7,6 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
+import * as Location from "expo-location";
 import { api } from "../src/api";
 import { colors } from "../src/theme";
 
@@ -18,7 +19,10 @@ export default function ShopSetup() {
   const [address, setAddress] = useState("");
   const [bio, setBio] = useState("");
   const [avatar, setAvatar] = useState("");
+  const [lat, setLat] = useState<string>("");
+  const [lng, setLng] = useState<string>("");
   const [loading, setLoading] = useState(false);
+  const [locBusy, setLocBusy] = useState(false);
   const [init, setInit] = useState(true);
 
   useEffect(() => {
@@ -32,6 +36,8 @@ export default function ShopSetup() {
           setAddress(r.data.address || "");
           setBio(r.data.bio || "");
           setAvatar(r.data.avatar_base64 || "");
+          if (r.data.lat != null) setLat(String(r.data.lat));
+          if (r.data.lng != null) setLng(String(r.data.lng));
         }
       } finally { setInit(false); }
     })();
@@ -52,13 +58,37 @@ export default function ShopSetup() {
     }
   };
 
+  const useCurrentLocation = async () => {
+    setLocBusy(true);
+    try {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert("إذن مرفوض", "يجب السماح بالوصول للموقع");
+        return;
+      }
+      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      setLat(String(loc.coords.latitude.toFixed(6)));
+      setLng(String(loc.coords.longitude.toFixed(6)));
+      Alert.alert("تم ✅", "تم جلب موقعك الحالي");
+    } catch (e: any) {
+      Alert.alert("خطأ", "تعذّر جلب الموقع");
+    } finally {
+      setLocBusy(false);
+    }
+  };
+
   const save = async () => {
     if (!shopName || !specialty || !city) { Alert.alert("تنبيه", "أكمل الحقول المطلوبة"); return; }
     setLoading(true);
     try {
-      await api.post("/mechanics/shop", {
+      const payload: any = {
         shop_name: shopName, specialty, city, address, bio, avatar_base64: avatar,
-      });
+      };
+      const latN = parseFloat(lat);
+      const lngN = parseFloat(lng);
+      if (!isNaN(latN)) payload.lat = latN;
+      if (!isNaN(lngN)) payload.lng = lngN;
+      await api.post("/mechanics/shop", payload);
       Alert.alert("تم", "تم حفظ بيانات المحل", [{ text: "موافق", onPress: () => router.back() }]);
     } catch (e: any) {
       Alert.alert("خطأ", e?.response?.data?.detail || "تعذر الحفظ");
@@ -95,6 +125,35 @@ export default function ShopSetup() {
           <TextInput testID="shop-city" style={styles.input} value={city} onChangeText={setCity} />
           <Text style={styles.label}>العنوان</Text>
           <TextInput testID="shop-address" style={styles.input} value={address} onChangeText={setAddress} />
+
+          <View style={styles.locBlock}>
+            <View style={styles.locHead}>
+              <MaterialCommunityIcons name="map-marker-radius" size={20} color={colors.action} />
+              <Text style={styles.locTitle}>موقع الورشة على الخريطة</Text>
+            </View>
+            <Text style={styles.locHelp}>ثبّت موقعك ليقدر الزبون يوصلك باتجاه مباشر عبر Google Maps أو Waze.</Text>
+
+            <View style={styles.coordsRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.smallLabel}>خط العرض (lat)</Text>
+                <TextInput testID="shop-lat" style={styles.input} value={lat} onChangeText={setLat} keyboardType="numeric" placeholder="مثال: 24.7136" placeholderTextColor={colors.placeholder} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.smallLabel}>خط الطول (lng)</Text>
+                <TextInput testID="shop-lng" style={styles.input} value={lng} onChangeText={setLng} keyboardType="numeric" placeholder="مثال: 46.6753" placeholderTextColor={colors.placeholder} />
+              </View>
+            </View>
+
+            <TouchableOpacity testID="shop-use-location" style={styles.locBtn} onPress={useCurrentLocation} disabled={locBusy}>
+              {locBusy ? <ActivityIndicator color="#fff" /> : (
+                <>
+                  <MaterialCommunityIcons name="crosshairs-gps" size={18} color="#fff" />
+                  <Text style={styles.locBtnText}>استخدم موقعي الحالي</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+
           <Text style={styles.label}>نبذة</Text>
           <TextInput testID="shop-bio" style={[styles.input, { minHeight: 80, textAlignVertical: "top" }]} value={bio} onChangeText={setBio} multiline />
 
@@ -114,7 +173,21 @@ const styles = StyleSheet.create({
   avatar: { width: 120, height: 120, borderRadius: 24 },
   avatarPlaceholder: { width: 120, height: 120, borderRadius: 24, backgroundColor: colors.input, alignItems: "center", justifyContent: "center" },
   label: { color: colors.primary, fontWeight: "700", textAlign: "right", marginTop: 10, marginBottom: 6 },
+  smallLabel: { color: colors.textSecondary, fontSize: 12, fontWeight: "700", textAlign: "right", marginBottom: 4 },
   input: { backgroundColor: colors.input, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, textAlign: "right", color: colors.primary },
   save: { backgroundColor: colors.action, borderRadius: 14, paddingVertical: 16, alignItems: "center", marginTop: 20 },
   saveText: { color: "#fff", fontWeight: "900", fontSize: 16 },
+  locBlock: {
+    marginTop: 18, backgroundColor: colors.bgAlt, borderRadius: 16, padding: 14,
+    borderWidth: 1, borderColor: colors.border,
+  },
+  locHead: { flexDirection: "row-reverse", alignItems: "center", gap: 6 },
+  locTitle: { color: colors.primary, fontWeight: "900", fontSize: 15, textAlign: "right" },
+  locHelp: { color: colors.textSecondary, fontSize: 12, textAlign: "right", marginTop: 6, lineHeight: 18 },
+  coordsRow: { flexDirection: "row-reverse", gap: 10, marginTop: 10 },
+  locBtn: {
+    flexDirection: "row-reverse", gap: 8, alignItems: "center", justifyContent: "center",
+    backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 12, marginTop: 12,
+  },
+  locBtnText: { color: "#fff", fontWeight: "800" },
 });

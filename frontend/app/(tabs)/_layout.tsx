@@ -12,6 +12,8 @@ export default function TabsLayout() {
   useEffect(() => {
     if (!loading && !user) {
       router.replace("/");
+    } else if (!loading && user && (user as any).role === "admin") {
+      router.replace("/admin");
     }
   }, [loading, user, router]);
 

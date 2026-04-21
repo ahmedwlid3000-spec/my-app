@@ -28,8 +28,12 @@ export default function Login() {
     }
     setLoading(true);
     try {
-      await login(email.trim(), password);
-      router.replace("/(tabs)");
+      const u = await login(email.trim(), password);
+      if ((u as any).role === "admin") {
+        router.replace("/admin");
+      } else {
+        router.replace("/(tabs)");
+      }
     } catch (e: any) {
       const msg = e?.response?.data?.detail || "تعذّر تسجيل الدخول";
       Alert.alert("خطأ", typeof msg === "string" ? msg : "بيانات غير صحيحة");

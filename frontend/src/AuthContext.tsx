@@ -6,7 +6,7 @@ export type User = {
   id: string;
   name: string;
   email: string;
-  role: "customer" | "mechanic";
+  role: "customer" | "mechanic" | "admin";
   phone?: string;
 };
 

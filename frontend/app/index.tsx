@@ -12,7 +12,11 @@ export default function Onboarding() {
 
   useEffect(() => {
     if (!loading && user) {
-      router.replace("/(tabs)");
+      if ((user as any).role === "admin") {
+        router.replace("/admin");
+      } else {
+        router.replace("/(tabs)");
+      }
     }
   }, [loading, user, router]);
 

@@ -64,6 +64,8 @@ class MechanicShopCreate(BaseModel):
     address: Optional[str] = ""
     bio: Optional[str] = ""
     avatar_base64: Optional[str] = ""
+    lat: Optional[float] = None
+    lng: Optional[float] = None
 
 class MechanicShopOut(BaseModel):
     id: str
@@ -78,6 +80,8 @@ class MechanicShopOut(BaseModel):
     avatar_base64: str
     rating: float
     reviews_count: int
+    lat: Optional[float] = None
+    lng: Optional[float] = None
     created_at: str
 
 class GearCreate(BaseModel):
@@ -132,6 +136,21 @@ class OrderOut(BaseModel):
     status: str
     created_at: str
 
+class SupportCreate(BaseModel):
+    subject: str
+    message: str
+
+class SupportOut(BaseModel):
+    id: str
+    user_id: str
+    user_name: str
+    user_email: str
+    user_role: str
+    subject: str
+    message: str
+    is_read: bool
+    created_at: str
+
 # ---------- Helpers ----------
 def hash_password(p: str) -> str:
     return bcrypt.hashpw(p.encode(), bcrypt.gensalt()).decode()
@@ -183,6 +202,11 @@ async def get_current_user(
 async def require_mechanic(user: dict = Depends(get_current_user)) -> dict:
     if user.get("role") != "mechanic":
         raise HTTPException(status_code=403, detail="هذا الإجراء مخصص للميكانيكيين فقط")
+    return user
+
+async def require_admin(user: dict = Depends(get_current_user)) -> dict:
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="صلاحية الأدمن مطلوبة")
     return user
 
 # ---------- Auth ----------
@@ -259,6 +283,8 @@ async def upsert_shop(body: MechanicShopCreate, user: dict = Depends(require_mec
             "city": body.city,
             "address": body.address or "",
             "bio": body.bio or "",
+            "lat": body.lat,
+            "lng": body.lng,
         }
         if body.avatar_base64:
             update["avatar_base64"] = body.avatar_base64
@@ -277,6 +303,8 @@ async def upsert_shop(body: MechanicShopCreate, user: dict = Depends(require_mec
             "address": body.address or "",
             "bio": body.bio or "",
             "avatar_base64": body.avatar_base64 or "",
+            "lat": body.lat,
+            "lng": body.lng,
             "created_at": now_iso(),
         }
         await db.mechanics.insert_one(doc)
@@ -408,6 +436,70 @@ async def my_orders(user: dict = Depends(get_current_user)):
     docs = await db.orders.find({"buyer_id": user["id"]}, {"_id": 0}).sort("created_at", -1).to_list(500)
     return docs
 
+# ---------- Support (user) ----------
+@api.post("/support", response_model=SupportOut)
+async def submit_support(body: SupportCreate, user: dict = Depends(get_current_user)):
+    if not body.message.strip():
+        raise HTTPException(status_code=400, detail="الرسالة فارغة")
+    sid = str(uuid.uuid4())
+    doc = {
+        "id": sid,
+        "user_id": user["id"],
+        "user_name": user.get("name", ""),
+        "user_email": user.get("email", ""),
+        "user_role": user.get("role", ""),
+        "subject": body.subject or "بدون عنوان",
+        "message": body.message.strip(),
+        "is_read": False,
+        "created_at": now_iso(),
+    }
+    await db.support.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api.get("/support/mine", response_model=List[SupportOut])
+async def my_support(user: dict = Depends(get_current_user)):
+    docs = await db.support.find({"user_id": user["id"]}, {"_id": 0}).sort("created_at", -1).to_list(200)
+    return docs
+
+# ---------- Admin ----------
+@api.get("/admin/support", response_model=List[SupportOut])
+async def admin_list_support(user: dict = Depends(require_admin), only_unread: Optional[bool] = False):
+    q = {"is_read": False} if only_unread else {}
+    docs = await db.support.find(q, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return docs
+
+@api.patch("/admin/support/{sid}/read")
+async def admin_mark_read(sid: str, user: dict = Depends(require_admin)):
+    r = await db.support.update_one({"id": sid}, {"$set": {"is_read": True}})
+    if r.matched_count == 0:
+        raise HTTPException(status_code=404, detail="الرسالة غير موجودة")
+    return {"ok": True}
+
+@api.delete("/admin/support/{sid}")
+async def admin_delete_support(sid: str, user: dict = Depends(require_admin)):
+    await db.support.delete_one({"id": sid})
+    return {"ok": True}
+
+@api.get("/admin/stats")
+async def admin_stats(user: dict = Depends(require_admin)):
+    users_total = await db.users.count_documents({})
+    customers = await db.users.count_documents({"role": "customer"})
+    mechanics = await db.users.count_documents({"role": "mechanic"})
+    shops = await db.mechanics.count_documents({})
+    gears = await db.gears.count_documents({})
+    orders = await db.orders.count_documents({})
+    support_unread = await db.support.count_documents({"is_read": False})
+    return {
+        "users_total": users_total,
+        "customers": customers,
+        "mechanics": mechanics,
+        "shops": shops,
+        "gears": gears,
+        "orders": orders,
+        "support_unread": support_unread,
+    }
+
 # ---------- Health / Seed ----------
 @api.get("/")
 async def root():
@@ -425,6 +517,7 @@ SEED_MECHANICS = [
         "address": "حي العليا، شارع الملك فهد",
         "bio": "خبرة أكثر من 15 سنة في إصلاح جميع أنواع المحركات.",
         "avatar": "https://images.pexels.com/photos/8985916/pexels-photo-8985916.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "lat": 24.7136, "lng": 46.6753,
     },
     {
         "email": "salem.mech@demo.com",
@@ -437,6 +530,7 @@ SEED_MECHANICS = [
         "address": "شارع التحلية",
         "bio": "متخصصون في تشخيص وإصلاح كهرباء السيارات الحديثة.",
         "avatar": "https://images.pexels.com/photos/7018501/pexels-photo-7018501.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "lat": 21.5433, "lng": 39.1728,
     },
     {
         "email": "faisal.mech@demo.com",
@@ -449,6 +543,7 @@ SEED_MECHANICS = [
         "address": "طريق الملك عبدالله",
         "bio": "خدمة سريعة واحترافية لكل ما يخص الإطارات والفرامل.",
         "avatar": "https://images.pexels.com/photos/10490609/pexels-photo-10490609.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "lat": 26.4207, "lng": 50.0888,
     },
 ]
 
@@ -516,6 +611,20 @@ async def fetch_base64(url: str) -> str:
 
 async def seed_data():
     await db.users.create_index("email", unique=True)
+
+    # Owner/Admin account
+    admin_email = "admin@gb.com"
+    if not await db.users.find_one({"email": admin_email}):
+        await db.users.insert_one({
+            "id": str(uuid.uuid4()),
+            "name": "مالك GB عالم الثقة",
+            "email": admin_email,
+            "password_hash": hash_password("gbAdmin2026"),
+            "role": "admin",
+            "phone": "",
+            "created_at": now_iso(),
+        })
+
     # demo customer
     demo_cust_email = "customer@demo.com"
     if not await db.users.find_one({"email": demo_cust_email}):
@@ -559,8 +668,17 @@ async def seed_data():
                 "address": m["address"],
                 "bio": m["bio"],
                 "avatar_base64": avatar_b64,
+                "lat": m.get("lat"),
+                "lng": m.get("lng"),
                 "created_at": now_iso(),
             })
+        else:
+            # backfill lat/lng if missing
+            if shop.get("lat") is None or shop.get("lng") is None:
+                await db.mechanics.update_one(
+                    {"id": shop["id"]},
+                    {"$set": {"lat": m.get("lat"), "lng": m.get("lng")}},
+                )
 
     # Seed gears — attach to first mechanic
     gears_count = await db.gears.count_documents({})

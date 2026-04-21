@@ -54,6 +54,12 @@ export default function Profile() {
           </TouchableOpacity>
         )}
 
+        <TouchableOpacity testID="profile-support-btn" style={styles.row} onPress={() => router.push("/support")}>
+          <MaterialCommunityIcons name="chevron-left" size={22} color={colors.silverMuted} />
+          <Text style={styles.rowText}>تواصل مع الدعم الفني</Text>
+          <MaterialCommunityIcons name="headset" size={22} color={colors.action} />
+        </TouchableOpacity>
+
         <TouchableOpacity testID="profile-logout-btn" style={[styles.row, styles.danger]} onPress={confirmLogout}>
           <MaterialCommunityIcons name="chevron-left" size={22} color={colors.error} />
           <Text style={[styles.rowText, { color: colors.error }]}>تسجيل الخروج</Text>
