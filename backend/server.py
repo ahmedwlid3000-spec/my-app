@@ -644,6 +644,81 @@ async def admin_get_payment(pid: str, user: dict = Depends(require_admin)):
         raise HTTPException(status_code=404, detail="غير موجود")
     return doc
 
+# ---------- Admin: Users & Content Management ----------
+@api.get("/admin/users")
+async def admin_list_users(user: dict = Depends(require_admin), role: Optional[str] = None, q: Optional[str] = None):
+    query: dict = {}
+    if role:
+        query["role"] = role
+    if q:
+        query["$or"] = [
+            {"name": {"$regex": q, "$options": "i"}},
+            {"email": {"$regex": q, "$options": "i"}},
+            {"phone": {"$regex": q, "$options": "i"}},
+        ]
+    docs = await db.users.find(query, {"_id": 0, "password_hash": 0}).sort("created_at", -1).to_list(1000)
+    return docs
+
+@api.patch("/admin/users/{uid}/ban")
+async def admin_ban_user(uid: str, user: dict = Depends(require_admin)):
+    target = await db.users.find_one({"id": uid}, {"_id": 0})
+    if not target:
+        raise HTTPException(status_code=404, detail="المستخدم غير موجود")
+    if target.get("role") == "admin":
+        raise HTTPException(status_code=400, detail="لا يمكن حظر حساب الأدمن")
+    new_val = not bool(target.get("banned"))
+    await db.users.update_one({"id": uid}, {"$set": {"banned": new_val}})
+    return {"ok": True, "banned": new_val}
+
+@api.delete("/admin/users/{uid}")
+async def admin_delete_user(uid: str, user: dict = Depends(require_admin)):
+    target = await db.users.find_one({"id": uid}, {"_id": 0})
+    if not target:
+        raise HTTPException(status_code=404, detail="غير موجود")
+    if target.get("role") == "admin":
+        raise HTTPException(status_code=400, detail="لا يمكن حذف حساب الأدمن")
+    await db.users.delete_one({"id": uid})
+    # Clean up related data
+    await db.mechanics.delete_many({"user_id": uid})
+    await db.gears.delete_many({"mechanic_user_id": uid})
+    await db.notifications.delete_many({"user_id": uid})
+    await db.support.delete_many({"user_id": uid})
+    return {"ok": True}
+
+@api.get("/admin/orders")
+async def admin_list_orders(user: dict = Depends(require_admin), status: Optional[str] = None):
+    q: dict = {}
+    if status:
+        q["status"] = status
+    docs = await db.orders.find(q, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return docs
+
+@api.patch("/admin/orders/{oid}/status")
+async def admin_update_order_status(oid: str, body: dict, user: dict = Depends(require_admin)):
+    new_status = body.get("status")
+    if new_status not in ("pending", "confirmed", "delivered", "cancelled"):
+        raise HTTPException(status_code=400, detail="حالة غير صالحة")
+    r = await db.orders.update_one({"id": oid}, {"$set": {"status": new_status}})
+    if r.matched_count == 0:
+        raise HTTPException(status_code=404, detail="الطلب غير موجود")
+    return {"ok": True}
+
+@api.delete("/admin/gears/{gid}")
+async def admin_delete_gear(gid: str, user: dict = Depends(require_admin)):
+    await db.gears.delete_one({"id": gid})
+    return {"ok": True}
+
+@api.delete("/admin/mechanics/{mid}")
+async def admin_delete_mechanic_shop(mid: str, user: dict = Depends(require_admin)):
+    await db.mechanics.delete_one({"id": mid})
+    await db.gears.delete_many({"mechanic_id": mid})
+    return {"ok": True}
+
+@api.get("/admin/mechanics")
+async def admin_list_mechanics(user: dict = Depends(require_admin)):
+    docs = await db.mechanics.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return [await mechanic_doc_with_rating(d) for d in docs]
+
 @api.get("/orders/mine", response_model=List[OrderOut])
 async def my_orders(user: dict = Depends(get_current_user)):
     docs = await db.orders.find({"buyer_id": user["id"]}, {"_id": 0}).sort("created_at", -1).to_list(500)

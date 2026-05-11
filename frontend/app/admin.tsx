@@ -122,7 +122,7 @@ export default function AdminDashboard() {
         <TouchableOpacity
           testID="admin-open-payments"
           style={{
-            marginHorizontal: 16, marginBottom: 12, backgroundColor: colors.action,
+            marginHorizontal: 16, marginBottom: 8, backgroundColor: colors.action,
             paddingVertical: 14, borderRadius: 14, flexDirection: "row-reverse",
             alignItems: "center", justifyContent: "center", gap: 10,
           }}
@@ -131,6 +131,34 @@ export default function AdminDashboard() {
           <MaterialCommunityIcons name="history" size={20} color="#fff" />
           <Text style={{ color: "#fff", fontWeight: "900", fontSize: 15 }}>سجل الدفعات الكامل</Text>
         </TouchableOpacity>
+
+        <View style={{ flexDirection: "row-reverse", gap: 8, marginHorizontal: 16, marginBottom: 12 }}>
+          <TouchableOpacity
+            testID="admin-open-users"
+            style={{
+              flex: 1, backgroundColor: "#7C3AED",
+              paddingVertical: 14, borderRadius: 14, flexDirection: "row-reverse",
+              alignItems: "center", justifyContent: "center", gap: 8,
+            }}
+            onPress={() => router.push("/admin-users")}
+          >
+            <MaterialCommunityIcons name="account-group" size={18} color="#fff" />
+            <Text style={{ color: "#fff", fontWeight: "900", fontSize: 14 }}>المستخدمين</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            testID="admin-open-orders"
+            style={{
+              flex: 1, backgroundColor: "#10B981",
+              paddingVertical: 14, borderRadius: 14, flexDirection: "row-reverse",
+              alignItems: "center", justifyContent: "center", gap: 8,
+            }}
+            onPress={() => router.push("/admin-orders")}
+          >
+            <MaterialCommunityIcons name="package-variant-closed" size={18} color="#fff" />
+            <Text style={{ color: "#fff", fontWeight: "900", fontSize: 14 }}>الطلبات</Text>
+          </TouchableOpacity>
+        </View>
 
         {subs.length === 0 ? (
           <View style={styles.empty}>
