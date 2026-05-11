@@ -73,7 +73,7 @@ export default function Mechanics() {
     try {
       const perm = await Location.requestForegroundPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert("إذن مرفوض", "لازم تفعّل خدمة الموقع حتى نحسبلك أقرب فيتر");
+        Alert.alert("إذن مرفوض", "لازم تفعّل خدمة الموقع حتى نحددلك أقرب فيتر");
         setLocLoading(false);
         return;
       }

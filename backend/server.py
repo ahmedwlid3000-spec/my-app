@@ -91,6 +91,31 @@ class MechanicShopOut(BaseModel):
 
 class SubscribeBody(BaseModel):
     plan: str  # monthly | semi
+    receipt_base64: Optional[str] = None
+    note: Optional[str] = None
+
+class PaymentOut(BaseModel):
+    id: str
+    mechanic_id: str
+    mechanic_name: str
+    mechanic_phone: str
+    plan: str
+    amount: float
+    currency: str
+    status: str  # pending | approved | rejected
+    receipt_base64: Optional[str] = None
+    note: Optional[str] = None
+    created_at: str
+    approved_at: Optional[str] = None
+
+class NotificationOut(BaseModel):
+    id: str
+    user_id: str
+    type: str  # subscription_approved | subscription_rejected | info
+    title: str
+    body: str
+    is_read: bool
+    created_at: str
 
 class GearCreate(BaseModel):
     title: str
@@ -329,6 +354,18 @@ async def my_shop(user: dict = Depends(require_mechanic)):
 # ---------- Blue Badge Subscription ----------
 PLAN_PRICES = {"monthly": 2.0, "semi": 10.0}
 PLAN_MONTHS = {"monthly": 1, "semi": 6}
+ZAINCASH_NUMBER = os.environ.get("ZAINCASH_NUMBER", "07700000000")
+
+async def notify_user(user_id: str, ntype: str, title: str, body: str) -> None:
+    await db.notifications.insert_one({
+        "id": str(uuid.uuid4()),
+        "user_id": user_id,
+        "type": ntype,
+        "title": title,
+        "body": body,
+        "is_read": False,
+        "created_at": now_iso(),
+    })
 
 @api.post("/mechanics/subscribe", response_model=MechanicShopOut)
 async def subscribe_blue(body: SubscribeBody, user: dict = Depends(require_mechanic)):
@@ -337,16 +374,45 @@ async def subscribe_blue(body: SubscribeBody, user: dict = Depends(require_mecha
     shop = await db.mechanics.find_one({"user_id": user["id"]}, {"_id": 0})
     if not shop:
         raise HTTPException(status_code=400, detail="يجب تسجيل الورشة أولاً")
+    # Create a payment record tied to this subscription attempt
+    pay_id = str(uuid.uuid4())
+    payment = {
+        "id": pay_id,
+        "mechanic_id": shop["id"],
+        "mechanic_user_id": user["id"],
+        "mechanic_name": shop.get("shop_name", user.get("name", "")),
+        "mechanic_phone": user.get("phone", ""),
+        "plan": body.plan,
+        "amount": PLAN_PRICES[body.plan],
+        "currency": "USD",
+        "status": "pending",
+        "receipt_base64": body.receipt_base64 or "",
+        "note": body.note or "",
+        "created_at": now_iso(),
+        "approved_at": None,
+    }
+    await db.payments.insert_one(payment)
     await db.mechanics.update_one(
         {"id": shop["id"]},
         {"$set": {
             "subscription_plan": body.plan,
             "subscription_status": "pending",
             "subscription_requested_at": now_iso(),
+            "last_payment_id": pay_id,
         }}
     )
     doc = await db.mechanics.find_one({"id": shop["id"]}, {"_id": 0})
     return await mechanic_doc_with_rating(doc)
+
+@api.get("/payments/info")
+async def payment_info(user: dict = Depends(get_current_user)):
+    return {
+        "zaincash_number": ZAINCASH_NUMBER,
+        "plans": [
+            {"id": "monthly", "title": "شهري", "price": 2.0, "currency": "USD"},
+            {"id": "semi", "title": "6 أشهر", "price": 10.0, "currency": "USD"},
+        ],
+    }
 
 @api.get("/admin/subscriptions", response_model=List[MechanicShopOut])
 async def admin_list_subscriptions(user: dict = Depends(require_admin), status: Optional[str] = None):
@@ -372,13 +438,42 @@ async def admin_approve_sub(mech_id: str, user: dict = Depends(require_admin)):
             "subscription_expires_at": expires,
         }}
     )
+    # Approve latest pending payment for this mechanic
+    last_pay_id = shop.get("last_payment_id")
+    if last_pay_id:
+        await db.payments.update_one(
+            {"id": last_pay_id},
+            {"$set": {"status": "approved", "approved_at": now_iso(), "approved_by": user["id"]}}
+        )
+    plan_label = "6 أشهر" if shop.get("subscription_plan") == "semi" else "شهري"
+    await notify_user(
+        shop["user_id"],
+        "subscription_approved",
+        "✅ تم تفعيل العلامة الزرقاء",
+        f"تم قبول اشتراكك ({plan_label}). حسابك الآن موثّق ومميّز بالعلامة الزرقاء.",
+    )
     return {"ok": True}
 
 @api.patch("/admin/subscriptions/{mech_id}/reject")
 async def admin_reject_sub(mech_id: str, user: dict = Depends(require_admin)):
+    shop = await db.mechanics.find_one({"id": mech_id}, {"_id": 0})
+    if not shop:
+        raise HTTPException(status_code=404, detail="غير موجود")
     await db.mechanics.update_one(
         {"id": mech_id},
         {"$set": {"subscription_status": "rejected", "blue_verified": False}}
+    )
+    last_pay_id = shop.get("last_payment_id")
+    if last_pay_id:
+        await db.payments.update_one(
+            {"id": last_pay_id},
+            {"$set": {"status": "rejected", "approved_at": now_iso(), "approved_by": user["id"]}}
+        )
+    await notify_user(
+        shop["user_id"],
+        "subscription_rejected",
+        "❌ تم رفض الاشتراك",
+        "للأسف تم رفض طلب الاشتراك بالعلامة الزرقاء. تواصل مع الدعم الفني لمعرفة السبب.",
     )
     return {"ok": True}
 
@@ -502,6 +597,51 @@ async def create_order(body: OrderCreate, user: dict = Depends(get_current_user)
     }
     await db.orders.insert_one(doc)
     doc.pop("_id", None)
+    return doc
+
+# ---------- Notifications ----------
+@api.get("/notifications/mine", response_model=List[NotificationOut])
+async def my_notifications(user: dict = Depends(get_current_user)):
+    docs = await db.notifications.find({"user_id": user["id"]}, {"_id": 0}).sort("created_at", -1).to_list(200)
+    return docs
+
+@api.get("/notifications/unread-count")
+async def notifications_unread_count(user: dict = Depends(get_current_user)):
+    cnt = await db.notifications.count_documents({"user_id": user["id"], "is_read": False})
+    return {"count": cnt}
+
+@api.patch("/notifications/{nid}/read")
+async def mark_notification_read(nid: str, user: dict = Depends(get_current_user)):
+    await db.notifications.update_one({"id": nid, "user_id": user["id"]}, {"$set": {"is_read": True}})
+    return {"ok": True}
+
+@api.patch("/notifications/read-all")
+async def mark_all_read(user: dict = Depends(get_current_user)):
+    await db.notifications.update_many({"user_id": user["id"], "is_read": False}, {"$set": {"is_read": True}})
+    return {"ok": True}
+
+# ---------- Payments (admin + user) ----------
+@api.get("/payments/mine", response_model=List[PaymentOut])
+async def my_payments(user: dict = Depends(require_mechanic)):
+    docs = await db.payments.find({"mechanic_user_id": user["id"]}, {"_id": 0}).sort("created_at", -1).to_list(200)
+    # remove base64 in list view to keep response small — detail via /payments/{id}
+    for d in docs:
+        d["receipt_base64"] = "(available)" if d.get("receipt_base64") else ""
+    return docs
+
+@api.get("/admin/payments", response_model=List[PaymentOut])
+async def admin_list_payments(user: dict = Depends(require_admin), status: Optional[str] = None):
+    q: dict = {}
+    if status:
+        q["status"] = status
+    docs = await db.payments.find(q, {"_id": 0}).sort("created_at", -1).to_list(500)
+    return docs
+
+@api.get("/admin/payments/{pid}", response_model=PaymentOut)
+async def admin_get_payment(pid: str, user: dict = Depends(require_admin)):
+    doc = await db.payments.find_one({"id": pid}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="غير موجود")
     return doc
 
 @api.get("/orders/mine", response_model=List[OrderOut])

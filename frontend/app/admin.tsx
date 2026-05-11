@@ -119,10 +119,23 @@ export default function AdminDashboard() {
 
         <Text style={styles.sectionTitle}>طلبات العلامة الزرقاء</Text>
 
+        <TouchableOpacity
+          testID="admin-open-payments"
+          style={{
+            marginHorizontal: 16, marginBottom: 12, backgroundColor: colors.action,
+            paddingVertical: 14, borderRadius: 14, flexDirection: "row-reverse",
+            alignItems: "center", justifyContent: "center", gap: 10,
+          }}
+          onPress={() => router.push("/admin-payments")}
+        >
+          <MaterialCommunityIcons name="history" size={20} color="#fff" />
+          <Text style={{ color: "#fff", fontWeight: "900", fontSize: 15 }}>سجل الدفعات الكامل</Text>
+        </TouchableOpacity>
+
         {subs.length === 0 ? (
           <View style={styles.empty}>
             <MaterialCommunityIcons name="check-decagram-outline" size={44} color={colors.silverMuted} />
-            <Text style={styles.emptyText}>ما في طلبات اشتراك</Text>
+            <Text style={styles.emptyText}>لا توجد طلبات اشتراك</Text>
           </View>
         ) : (
           subs.map((s) => (
@@ -185,7 +198,7 @@ export default function AdminDashboard() {
         {messages.length === 0 ? (
           <View style={styles.empty}>
             <MaterialCommunityIcons name="email-check-outline" size={48} color={colors.silverMuted} />
-            <Text style={styles.emptyText}>ما في رسائل للحين</Text>
+            <Text style={styles.emptyText}>لا يوجد رسائل الى الان</Text>
           </View>
         ) : (
           messages.map((m) => (

@@ -68,7 +68,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="dashboard"
         options={{
-          title: "محلي",
+          title: "دخول بدون تسجيل",
           href: isMechanic ? "/dashboard" : null,
           tabBarIcon: ({ color, size }) => <MaterialCommunityIcons name="store" size={size} color={color} />,
         }}
