@@ -354,7 +354,48 @@ async def my_shop(user: dict = Depends(require_mechanic)):
 # ---------- Blue Badge Subscription ----------
 PLAN_PRICES = {"monthly": 2.0, "semi": 10.0}
 PLAN_MONTHS = {"monthly": 1, "semi": 6}
-ZAINCASH_NUMBER = os.environ.get("ZAINCASH_NUMBER", "07700000000")
+DEFAULT_ZAINCASH = os.environ.get("ZAINCASH_NUMBER", "07700000000")
+
+# ---------- App Settings (admin-managed, DB-stored) ----------
+SETTINGS_ID = "app_settings"
+
+async def get_settings() -> dict:
+    doc = await db.settings.find_one({"id": SETTINGS_ID}, {"_id": 0})
+    if not doc:
+        doc = {
+            "id": SETTINGS_ID,
+            "zaincash_number": DEFAULT_ZAINCASH,
+            "payment_note": "أرسل المبلغ عبر زين كاش، ثم أرفق وصل التحويل.",
+            "support_email": "admin@gb.com",
+            "updated_at": now_iso(),
+        }
+        await db.settings.insert_one(doc)
+        doc.pop("_id", None)
+    return doc
+
+@api.get("/admin/settings")
+async def admin_get_settings(user: dict = Depends(require_admin)):
+    return await get_settings()
+
+@api.patch("/admin/settings")
+async def admin_update_settings(body: dict, user: dict = Depends(require_admin)):
+    allowed_fields = {"zaincash_number", "payment_note", "support_email"}
+    updates: dict = {}
+    for k, v in (body or {}).items():
+        if k in allowed_fields and isinstance(v, str):
+            updates[k] = v.strip()
+    if not updates:
+        raise HTTPException(status_code=400, detail="لا توجد حقول صالحة للتحديث")
+    # zaincash sanity: digits/space/+ only, 6-15 chars
+    if "zaincash_number" in updates:
+        n = updates["zaincash_number"]
+        digits = "".join(c for c in n if c.isdigit())
+        if len(digits) < 6 or len(digits) > 15:
+            raise HTTPException(status_code=400, detail="رقم زين كاش غير صالح")
+    updates["updated_at"] = now_iso()
+    await get_settings()  # ensure exists
+    await db.settings.update_one({"id": SETTINGS_ID}, {"$set": updates})
+    return await get_settings()
 
 async def notify_user(user_id: str, ntype: str, title: str, body: str) -> None:
     await db.notifications.insert_one({
